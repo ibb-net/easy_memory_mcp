@@ -1,0 +1,8 @@
+# Core runtime dependencies
+mcp>=1.26.0
+lancedb>=0.20
+sentence-transformers>=3.0
+pyarrow>=17.0
+
+# Optional: OpenAI embedding backend
+# openai>=1.0
