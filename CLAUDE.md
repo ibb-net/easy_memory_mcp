@@ -40,10 +40,10 @@ Python-based implementation:
 pip install -e ".[dev]"
 
 # Run MCP server (stdio transport)
-python -m lancedb_memory_mcp
+python -m easy_memory_mcp
 
 # Run with HTTP transport (for testing)
-python -m lancedb_memory_mcp --transport http --port 8765
+python -m easy_memory_mcp --transport http --port 8765
 
 # Run tests
 pytest
@@ -56,7 +56,7 @@ ruff format --check .
 ## Project Structure (planned)
 
 ```
-lancedb_memory_mcp/
+easy_memory_mcp/
 ├── __init__.py
 ├── __main__.py       # Entry point, parses args, starts MCP server
 ├── server.py         # MCP server definition, tool handlers
@@ -78,7 +78,7 @@ To register this server in Claude Code (`~/.claude/claude_desktop_config.json`):
   "mcpServers": {
     "memory": {
       "command": "python",
-      "args": ["-m", "lancedb_memory_mcp"],
+      "args": ["-m", "easy_memory_mcp"],
       "env": {
         "MEMORY_MCP_PATH": "/home/ibb/memory-mcp"
       }
