@@ -1,5 +1,7 @@
 # Easy Memory MCP
 
+**English** | [中文](README_CN.md)
+
 A lightweight, local-first personal memory center for AI agents, powered by **LanceDB** and the **Model Context Protocol (MCP)**.
 
 Multiple agents (Claude Code, OpenClaw, Cursor, etc.) connect to this single MCP server to store and retrieve long-term memories via semantic vector search — no external database process required.
