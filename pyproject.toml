@@ -23,6 +23,11 @@ dev = [
     "pytest-asyncio>=0.24",
     "ruff>=0.8",
 ]
+docs = [
+    "mkdocs>=1.6",
+    "mkdocs-material>=9.5",
+    "mkdocstrings[python]>=0.25",
+]
 
 [project.scripts]
 easy-memory-mcp = "easy_memory_mcp.__main__:main"

@@ -1,0 +1,56 @@
+site_name: Easy Memory MCP
+site_description: A personal memory MCP server backed by LanceDB
+site_url: https://ibb-net.github.io/easy_memory_mcp
+repo_url: https://github.com/ibb-net/easy_memory_mcp
+repo_name: ibb-net/easy_memory_mcp
+
+theme:
+  name: material
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            docstring_style: google
+            show_source: true
+            show_root_heading: true
+            heading_level: 2
+
+nav:
+  - Home: index.md
+  - Getting Started: getting-started.md
+  - MCP Tools: tools.md
+  - Configuration: configuration.md
+  - API Reference:
+      - config: api/config.md
+      - embeddings: api/embeddings.md
+      - store: api/store.md
+      - server: api/server.md
+
+markdown_extensions:
+  - admonition
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - tables

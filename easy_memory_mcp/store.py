@@ -1,3 +1,30 @@
+"""LanceDB storage layer for easy_memory_mcp.
+
+This module owns all database interactions: schema definition, CRUD operations,
+vector similarity search, deduplication, and memory consolidation.
+
+The central class is :class:`MemoryStore`. All public methods return plain
+``dict`` objects (vector fields stripped) that are safe to serialise to JSON.
+
+Schema
+------
+Each memory record has 11 user-visible fields plus a hidden ``vector`` column:
+
+| Field | Type | Description |
+|---|---|---|
+| ``id`` | str (UUID) | Unique record identifier |
+| ``content`` | str | The text body of the memory |
+| ``type`` | str | Category: ``user / feedback / project / reference`` |
+| ``tags`` | list[str] | Arbitrary searchable labels |
+| ``namespace`` | str | Logical isolation scope (e.g. agent name) |
+| ``source`` | str | Where the memory came from |
+| ``importance`` | float32 | Priority weight [0, 1] |
+| ``access_count`` | int32 | Number of times this record was retrieved |
+| ``created_at`` | str (ISO 8601) | Creation timestamp (UTC) |
+| ``updated_at`` | str (ISO 8601) | Last modification timestamp (UTC) |
+| ``last_accessed_at`` | str (ISO 8601) | Last retrieval timestamp (UTC) |
+"""
+
 from __future__ import annotations
 
 import uuid
@@ -11,6 +38,17 @@ from .embeddings import EmbeddingBackend
 
 
 def build_schema(dim: int) -> pa.Schema:
+    """Build the PyArrow schema for the memories table.
+
+    Timestamps are stored as ISO 8601 strings to avoid timezone
+    serialisation issues with PyArrow's native timestamp type.
+
+    Args:
+        dim: Embedding vector dimension. Must match the chosen model.
+
+    Returns:
+        A :class:`pyarrow.Schema` ready to pass to ``lancedb.create_table``.
+    """
     return pa.schema(
         [
             pa.field("id", pa.string()),
@@ -29,6 +67,7 @@ def build_schema(dim: int) -> pa.Schema:
     )
 
 
+# Columns returned to callers — the ``vector`` field is always stripped.
 NON_VECTOR_COLUMNS = [
     "id",
     "content",
@@ -45,14 +84,41 @@ NON_VECTOR_COLUMNS = [
 
 
 def _sanitize(value: str) -> str:
+    """Escape single quotes in SQL string literals.
+
+    Args:
+        value: Raw user-supplied string.
+
+    Returns:
+        String safe to embed in a SQL ``WHERE`` clause.
+    """
     return value.replace("'", "''")
 
 
 def _now_iso() -> str:
+    """Return the current UTC time as an ISO 8601 string.
+
+    Returns:
+        e.g. ``"2026-04-01T08:00:00+00:00"``
+    """
     return datetime.now(timezone.utc).isoformat()
 
 
 class MemoryStore:
+    """High-level interface to the LanceDB memory table.
+
+    Manages the full lifecycle of memory records: creation (with dedup),
+    retrieval, update (with automatic re-embedding), deletion, listing,
+    and consolidation of near-duplicate records.
+
+    The underlying LanceDB table is created lazily on first access so that
+    an empty ``storage_path`` is valid at construction time.
+
+    Args:
+        config: Application configuration.
+        embedder: Embedding backend used to vectorise text content.
+    """
+
     def __init__(self, config: MemoryConfig, embedder: EmbeddingBackend):
         self._config = config
         self._embedder = embedder
@@ -62,6 +128,11 @@ class MemoryStore:
 
     @property
     def table(self):
+        """Lazily open or create the LanceDB memories table.
+
+        On first access the table is either opened (if it already exists
+        on disk) or created with :func:`build_schema`.
+        """
         if self._table is None:
             if self._config.table_name in self._db.list_tables():
                 self._table = self._db.open_table(self._config.table_name)
@@ -71,6 +142,14 @@ class MemoryStore:
         return self._table
 
     def _resolve_namespace(self, namespace: str | None) -> str:
+        """Return ``namespace`` if provided, else the configured default.
+
+        Args:
+            namespace: Caller-supplied namespace or ``None``.
+
+        Returns:
+            A non-None namespace string.
+        """
         return namespace or self._config.default_namespace
 
     def _build_where(
@@ -80,6 +159,20 @@ class MemoryStore:
         type: str | None = None,
         tags: list[str] | None = None,
     ) -> str | None:
+        """Construct a SQL ``WHERE`` clause from optional filter parameters.
+
+        Only non-``None`` parameters contribute a clause. Multiple clauses
+        are joined with ``AND``. Tag filters use LanceDB's ``array_contains``
+        function.
+
+        Args:
+            namespace: Filter to this namespace.
+            type: Filter to this memory type.
+            tags: Filter to records that contain **all** of these tags.
+
+        Returns:
+            A SQL filter string, or ``None`` if no filters were specified.
+        """
         clauses = []
         if namespace is not None:
             clauses.append(f"namespace = '{_sanitize(namespace)}'")
@@ -91,6 +184,17 @@ class MemoryStore:
         return " AND ".join(clauses) if clauses else None
 
     def _record_to_dict(self, record: dict) -> dict:
+        """Strip internal LanceDB fields from a raw result row.
+
+        Removes ``vector``, ``_distance``, and ``_rowid`` so the returned
+        dict contains only user-visible fields.
+
+        Args:
+            record: Raw row dict from a LanceDB query.
+
+        Returns:
+            Clean dict with only the 11 user-visible fields.
+        """
         return {k: v for k, v in record.items() if k not in ("vector", "_distance", "_rowid")}
 
     def save(
@@ -103,10 +207,31 @@ class MemoryStore:
         source: str = "",
         importance: float = 0.5,
     ) -> dict:
+        """Store a new memory record with automatic embedding and dedup.
+
+        Before inserting, the method searches the namespace for the nearest
+        existing record. If its cosine similarity exceeds
+        ``config.dedup_threshold``, the existing record is returned unchanged
+        with a ``"_dedup": True`` flag instead of creating a duplicate.
+
+        Args:
+            content: The text to remember.
+            type: Memory category — one of ``user``, ``feedback``,
+                ``project``, ``reference``.
+            tags: Arbitrary labels for filtering.
+            namespace: Logical scope. Defaults to
+                ``config.default_namespace``.
+            source: Free-text description of where this memory came from.
+            importance: Priority weight in [0, 1]. Higher = more important.
+
+        Returns:
+            The saved (or existing duplicate) memory record without the
+            ``vector`` field. Duplicates include ``"_dedup": True``.
+        """
         ns = self._resolve_namespace(namespace)
         vector = self._embedder.embed_one(content)
 
-        # Dedup check
+        # Dedup check: find nearest neighbour in the same namespace
         try:
             where = f"namespace = '{_sanitize(ns)}'"
             results = (
@@ -114,14 +239,14 @@ class MemoryStore:
             )
             if results:
                 distance = results[0].get("_distance", float("inf"))
-                # For normalized vectors: L2_distance = 2 * (1 - cosine_similarity)
+                # For normalised vectors: L2_distance = 2 * (1 - cosine_similarity)
                 threshold_distance = 2 * (1 - self._config.dedup_threshold)
                 if distance < threshold_distance:
                     existing = self._record_to_dict(results[0])
                     existing["_dedup"] = True
                     return existing
         except Exception:
-            pass  # Empty table or search failure, proceed with save
+            pass  # Empty table or first-use; proceed with insert
 
         now = _now_iso()
         record = {
@@ -150,6 +275,28 @@ class MemoryStore:
         tags: list[str] | None = None,
         namespace: str | None = None,
     ) -> list[dict]:
+        """Search memories by semantic similarity to a query string.
+
+        Embeds the query, runs an ANN (approximate nearest neighbour) search
+        against the table, and returns the top results. Each result includes
+        a ``similarity`` field in [0, 1] derived from the L2 distance.
+
+        Access tracking (``access_count`` and ``last_accessed_at``) is updated
+        for all returned records.
+
+        Args:
+            query: Natural-language search string.
+            top_k: Maximum number of results. Defaults to
+                ``config.search_limit``.
+            type: Restrict results to this memory type.
+            tags: Restrict results to records containing all listed tags.
+            namespace: Restrict results to this namespace. Defaults to
+                ``config.default_namespace``.
+
+        Returns:
+            List of matching memory dicts, sorted by descending similarity.
+            Each dict contains the 11 user-visible fields plus ``similarity``.
+        """
         ns = self._resolve_namespace(namespace)
         vector = self._embedder.embed_one(query)
         limit = top_k or self._config.search_limit
@@ -164,14 +311,24 @@ class MemoryStore:
         for r in results:
             d = self._record_to_dict(r)
             distance = r.get("_distance", 0)
+            # Convert L2 distance to cosine similarity for normalised vectors
             d["similarity"] = round(1 - distance / 2, 4)
             output.append(d)
 
-        # Update access tracking
         self._update_access([r["id"] for r in output])
         return output
 
     def get(self, id: str) -> dict | None:
+        """Retrieve a memory record by its UUID.
+
+        Updates ``access_count`` and ``last_accessed_at`` on success.
+
+        Args:
+            id: The UUID string of the record to fetch.
+
+        Returns:
+            The memory dict (11 user-visible fields), or ``None`` if not found.
+        """
         try:
             results = (
                 self.table.search()
@@ -196,6 +353,21 @@ class MemoryStore:
         type: str | None = None,
         importance: float | None = None,
     ) -> dict | None:
+        """Update one or more fields of an existing memory record.
+
+        If ``content`` changes, the record is automatically re-embedded so the
+        vector stays in sync with the new text.
+
+        Args:
+            id: UUID of the record to update.
+            content: New text content. If ``None``, content is unchanged.
+            tags: Replacement tag list. If ``None``, tags are unchanged.
+            type: New memory type. If ``None``, type is unchanged.
+            importance: New importance weight. If ``None``, unchanged.
+
+        Returns:
+            The updated memory dict, or ``None`` if the record was not found.
+        """
         existing = self.get(id)
         if not existing:
             return None
@@ -217,6 +389,14 @@ class MemoryStore:
         return existing
 
     def delete(self, id: str) -> bool:
+        """Delete a memory record by its UUID.
+
+        Args:
+            id: UUID of the record to remove.
+
+        Returns:
+            ``True`` if a record was deleted, ``False`` if not found.
+        """
         existing = self.get(id)
         if not existing:
             return False
@@ -231,6 +411,21 @@ class MemoryStore:
         namespace: str | None = None,
         limit: int = 20,
     ) -> list[dict]:
+        """List memory records with optional filtering.
+
+        Unlike :meth:`search`, this method does **not** rank by similarity —
+        it returns records in storage order up to ``limit``.
+
+        Args:
+            type: Restrict to this memory type.
+            tags: Restrict to records containing all listed tags.
+            namespace: Restrict to this namespace. Defaults to
+                ``config.default_namespace``.
+            limit: Maximum number of records to return.
+
+        Returns:
+            List of memory dicts (11 user-visible fields each).
+        """
         ns = self._resolve_namespace(namespace)
         where = self._build_where(namespace=ns, type=type, tags=tags)
 
@@ -247,10 +442,44 @@ class MemoryStore:
         threshold: float = 0.85,
         limit: int = 100,
     ) -> dict:
+        """Merge clusters of similar memories to reduce redundancy.
+
+        Algorithm:
+
+        1. Fetch up to ``limit`` records (with their vectors) from the namespace.
+        2. Compute pairwise cosine similarities using a dot-product matrix
+           (efficient because vectors are normalised).
+        3. Use a greedy union-find to cluster records whose similarity
+           exceeds ``threshold``.
+        4. For each cluster of 2+ records:
+           - Keep the record with the highest ``importance`` as primary.
+           - Concatenate unique content from secondary records, separated by
+             ``\\n---\\n``.
+           - Union all tags; sum ``access_count`` values.
+           - Re-embed the merged content.
+           - Delete all cluster members, then re-insert the merged record
+             under the primary's UUID.
+
+        Note:
+            Pairwise similarity is O(n²). The ``limit`` parameter (default 100)
+            keeps this tractable. Use a smaller limit for large namespaces.
+
+        Args:
+            namespace: Namespace to consolidate. Defaults to
+                ``config.default_namespace``.
+            threshold: Minimum cosine similarity to merge two records.
+                Should be lower than ``config.dedup_threshold`` (e.g. 0.85
+                vs 0.95) so that related-but-not-identical memories merge.
+            limit: Maximum number of records to inspect.
+
+        Returns:
+            A summary dict with keys ``merged_groups``, ``records_removed``,
+            and ``records_remaining``.
+        """
         ns = self._resolve_namespace(namespace)
         where = f"namespace = '{_sanitize(ns)}'"
 
-        # Fetch records with vectors
+        # Fetch records including vectors for similarity computation
         results = self.table.search().where(where, prefilter=True).limit(limit).to_list()
         if len(results) < 2:
             return {"merged_groups": 0, "records_removed": 0, "records_remaining": len(results)}
@@ -258,10 +487,10 @@ class MemoryStore:
         import numpy as np
 
         vectors = np.array([r["vector"] for r in results])
-        # Cosine similarity for normalized vectors = dot product
+        # Dot-product = cosine similarity for unit-length vectors
         similarities = vectors @ vectors.T
 
-        # Union-Find for clustering
+        # Union-Find with path compression
         parent = list(range(len(results)))
 
         def find(x):
@@ -280,7 +509,7 @@ class MemoryStore:
                 if similarities[i, j] >= threshold:
                     union(i, j)
 
-        # Group by cluster
+        # Group indices by cluster root
         groups: dict[int, list[int]] = {}
         for i in range(len(results)):
             root = find(i)
@@ -294,12 +523,12 @@ class MemoryStore:
                 continue
 
             members = [results[i] for i in indices]
-            # Keep the one with highest importance as primary
+            # Primary = highest importance; it keeps its UUID
             members.sort(key=lambda m: m.get("importance", 0), reverse=True)
             primary = members[0]
             secondaries = members[1:]
 
-            # Merge content
+            # Merge content (skip exact duplicates)
             contents = [primary["content"]]
             all_tags = set(primary.get("tags", []) or [])
             total_access = primary.get("access_count", 0)
@@ -312,10 +541,10 @@ class MemoryStore:
 
             merged_content = "\n---\n".join(contents)
             new_vector = self._embedder.embed_one(merged_content)
-
             now = _now_iso()
 
-            # Delete all members then re-add the merged record
+            # Delete-then-insert to avoid LanceDB SQL limitations with
+            # list-typed columns containing empty arrays
             for m in members:
                 self.table.delete(f"id = '{_sanitize(m['id'])}'")
 
@@ -346,6 +575,15 @@ class MemoryStore:
         }
 
     def _update_access(self, ids: list[str]) -> None:
+        """Increment access counters for a list of record IDs.
+
+        Uses LanceDB's SQL expression update (``access_count + 1``) to
+        avoid a read-modify-write race. Failures are silently ignored
+        because access tracking is non-critical.
+
+        Args:
+            ids: List of UUID strings whose counters should be incremented.
+        """
         now = _now_iso()
         for id_ in ids:
             try:
