@@ -43,7 +43,7 @@ pip install -e ".[dev]"
 python -m easy_memory_mcp
 
 # Run with HTTP transport (for testing)
-python -m easy_memory_mcp --transport http --port 8765
+python -m easy_memory_mcp --transport http --port 8135
 
 # Run tests
 pytest

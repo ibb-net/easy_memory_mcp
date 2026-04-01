@@ -4,8 +4,8 @@ Usage::
 
     python -m easy_memory_mcp                          # stdio (default)
     python -m easy_memory_mcp --transport sse          # SSE over HTTP
-    python -m easy_memory_mcp --transport sse --port 8765
-    python -m easy_memory_mcp --transport streamable-http --port 8765
+    python -m easy_memory_mcp --transport sse --port 8135
+    python -m easy_memory_mcp --transport streamable-http --port 8135
 
 Transport modes:
 
@@ -28,7 +28,7 @@ def main():
     """Parse CLI arguments and start the MCP server.
 
     ``--transport`` defaults to ``stdio``. When using ``sse`` or
-    ``streamable-http``, ``--port`` sets the listening port (default 8765)
+    ``streamable-http``, ``--port`` sets the listening port (default 8135)
     and the server binds to all interfaces (``0.0.0.0``).
     """
     parser = argparse.ArgumentParser(description="Easy Memory MCP Server")
@@ -41,8 +41,8 @@ def main():
     parser.add_argument(
         "--port",
         type=int,
-        default=8765,
-        help="Port for HTTP-based transports (default: 8765)",
+        default=8135,
+        help="Port for HTTP-based transports (default: 8135)",
     )
     args = parser.parse_args()
 

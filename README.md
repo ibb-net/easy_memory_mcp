@@ -65,7 +65,7 @@ pip install -e ".[dev]"
 python -m easy_memory_mcp
 
 # SSE transport (for web-based agents)
-python -m easy_memory_mcp --transport sse --port 8765
+python -m easy_memory_mcp --transport sse --port 8135
 ```
 
 ### Register in Claude Code

@@ -53,7 +53,7 @@ memory_search("testing preferences")
 python -m easy_memory_mcp
 
 # SSE over HTTP (for testing in a browser or HTTP client)
-python -m easy_memory_mcp --transport sse --port 8765
+python -m easy_memory_mcp --transport sse --port 8135
 ```
 
 ## Development setup

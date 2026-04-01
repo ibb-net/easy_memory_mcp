@@ -20,7 +20,7 @@ help:
 	@echo "  lint          Run ruff linter"
 	@echo "  fmt           Auto-format with ruff"
 	@echo "  docs          Build documentation site"
-	@echo "  serve         Serve documentation locally (http://127.0.0.1:8000)"
+	@echo "  serve         Serve documentation locally (http://127.0.0.1:8135)"
 	@echo "  deploy        Deploy documentation to GitHub Pages"
 	@echo "  setup         One-click install + register MCP (runs install.sh)"
 
