@@ -21,17 +21,45 @@ Tools
 from __future__ import annotations
 
 import json
+import time
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from .config import MemoryConfig
 from .embeddings import create_embedding_backend
 from .store import MemoryStore
 
+_START_TIME = time.time()
+
 server = FastMCP(
     "easy-memory-mcp",
     instructions="Personal memory store backed by LanceDB. Save, search, and manage memories.",
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[
+            "127.0.0.1:*", "localhost:*", "[::1]:*",
+            "mcp-easymemory.ibb.net.cn", "mcp-easymemory.ibb.net.cn:*",
+        ],
+        allowed_origins=[
+            "http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*",
+            "https://mcp-easymemory.ibb.net.cn", "https://mcp-easymemory.ibb.net.cn:*",
+        ],
+    ),
 )
+
+
+@server.custom_route("/health", methods=["GET"])
+async def health(request: Request) -> JSONResponse:
+    config = MemoryConfig.from_env()
+    return JSONResponse({
+        "status": "ok",
+        "uptime_seconds": round(time.time() - _START_TIME, 1),
+        "namespace": config.default_namespace,
+        "storage_path": str(config.storage_path),
+    })
 
 # Module-level store singleton — populated on first tool call
 _store: MemoryStore | None = None

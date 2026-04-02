@@ -134,7 +134,9 @@ class MemoryStore:
         on disk) or created with :func:`build_schema`.
         """
         if self._table is None:
-            if self._config.table_name in self._db.list_tables():
+            existing = self._db.list_tables()
+            existing_names = existing.tables if hasattr(existing, "tables") else list(existing)
+            if self._config.table_name in existing_names:
                 self._table = self._db.open_table(self._config.table_name)
             else:
                 schema = build_schema(self._config.embedding_dim)

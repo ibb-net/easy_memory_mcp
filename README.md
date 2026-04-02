@@ -44,13 +44,31 @@ Multiple agents (Claude Code, OpenClaw, Cursor, etc.) connect to this single MCP
 
 ## Quick Start
 
-### Install
+### One-Click Install (Recommended)
+
+```bash
+git clone https://github.com/ibb-net/easy_memory_mcp.git
+cd easy_memory_mcp
+bash install.sh
+```
+
+The interactive installer handles: package install, Claude Code MCP registration, systemd service setup, and embedding model download.
+
+Non-interactive:
+
+```bash
+bash install.sh --install          # full install
+bash install.sh --download-model   # download embedding model
+bash install.sh --status           # show status
+```
+
+### Manual Install
 
 ```bash
 pip install easy-memory-mcp
 ```
 
-Or install from source:
+Or from source:
 
 ```bash
 git clone https://github.com/ibb-net/easy_memory_mcp.git
@@ -64,13 +82,24 @@ pip install -e ".[dev]"
 # stdio transport (default, for Claude Code / Cursor)
 python -m easy_memory_mcp
 
-# SSE transport (for web-based agents)
+# SSE transport (persistent service, recommended)
 python -m easy_memory_mcp --transport sse --port 8135
+
+# Streamable HTTP transport (newest, recommended for remote)
+python -m easy_memory_mcp --transport streamable-http --port 8135
 ```
 
-### Register in Claude Code
+The SSE/HTTP transports preload the embedding model at startup, so the first tool call responds immediately.
 
-Add to your MCP config (`~/.claude.json` or project `.mcp.json`):
+### Register in MCP Clients
+
+**Claude Code** (SSE, recommended — via `claude` CLI):
+
+```bash
+claude mcp add memory -s user --transport sse http://localhost:8135/sse
+```
+
+**Claude Code** (stdio — via config file `~/.claude.json` or `.mcp.json`):
 
 ```json
 {
@@ -84,6 +113,37 @@ Add to your MCP config (`~/.claude.json` or project `.mcp.json`):
     }
   }
 }
+```
+
+**Cursor / Windsurf** (`.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "memory": {
+      "url": "http://localhost:8135/sse"
+    }
+  }
+}
+```
+
+**Remote access** (via HTTPS with reverse proxy):
+
+```json
+{
+  "mcpServers": {
+    "memory": {
+      "url": "https://your-domain.com/sse"
+    }
+  }
+}
+```
+
+### Health Check
+
+```bash
+curl http://localhost:8135/health
+# {"status":"ok","uptime_seconds":123.4,"namespace":"default","storage_path":"/home/you/memory-mcp"}
 ```
 
 ## MCP Tools
@@ -136,12 +196,14 @@ All configuration is via environment variables:
 | Variable | Default | Description |
 |---|---|---|
 | `MEMORY_MCP_PATH` | `~/memory-mcp` | Directory for LanceDB data files |
-| `MEMORY_EMBEDDING_MODEL` | `BAAI/bge-m3` | Sentence-transformers model name |
-| `MEMORY_EMBEDDING_DIM` | `1024` | Embedding vector dimension |
-| `MEMORY_DEDUP_THRESHOLD` | `0.95` | Similarity threshold for dedup (0–1) |
-| `MEMORY_DEFAULT_NAMESPACE` | `default` | Default namespace for memories |
+| `MEMORY_MCP_EMBEDDING_MODEL` | `BAAI/bge-m3` | Sentence-transformers model name |
+| `MEMORY_MCP_EMBEDDING_DIM` | `1024` | Embedding vector dimension |
+| `MEMORY_MCP_DEDUP_THRESHOLD` | `0.95` | Similarity threshold for dedup (0–1) |
+| `MEMORY_MCP_NAMESPACE` | `default` | Default namespace for memories |
+| `MEMORY_MCP_EMBEDDING_BACKEND` | `local` | `local` or `openai` |
 | `OPENAI_API_KEY` | _(unset)_ | Set to use OpenAI embeddings instead of local model |
-| `MEMORY_OPENAI_MODEL` | `text-embedding-3-small` | OpenAI embedding model (if using API) |
+| `MEMORY_MCP_OPENAI_MODEL` | `text-embedding-3-small` | OpenAI embedding model (if using API) |
+| `HF_HUB_OFFLINE` | _(unset)_ | Set to `1` to prevent HuggingFace online checks (recommended for service) |
 
 ## Tech Stack
 
@@ -163,9 +225,9 @@ All configuration is via environment variables:
 
 ## Roadmap
 
-- [x] Phase 1 — Core: LanceDB store, embedding engine, 6 MCP tools, tests
-- [ ] Phase 2 — Enhanced: namespace isolation, dedup, consolidation, importance decay
-- [ ] Phase 3 — Ecosystem: SSE transport, Claude Code hooks, import/export, Web UI
+- [x] Phase 1 — Core: LanceDB store, embedding engine, 7 MCP tools, tests
+- [x] Phase 2 — Enhanced: namespace isolation, dedup, consolidation, health endpoint
+- [ ] Phase 3 — Ecosystem: auth & multi-user, Web UI, import/export, importance decay
 
 ## License
 

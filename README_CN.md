@@ -44,7 +44,25 @@
 
 ## 快速开始
 
-### 安装
+### 一键安装（推荐）
+
+```bash
+git clone https://github.com/ibb-net/easy_memory_mcp.git
+cd easy_memory_mcp
+bash install.sh
+```
+
+交互式安装器支持：包安装、Claude Code MCP 注册、systemd 服务部署、嵌入模型下载。
+
+非交互式：
+
+```bash
+bash install.sh --install          # 完整安装
+bash install.sh --download-model   # 下载嵌入模型
+bash install.sh --status           # 查看状态
+```
+
+### 手动安装
 
 ```bash
 pip install easy-memory-mcp
@@ -64,13 +82,24 @@ pip install -e ".[dev]"
 # stdio 传输（默认，适配 Claude Code / Cursor）
 python -m easy_memory_mcp
 
-# SSE 传输（适配 Web Agent）
+# SSE 传输（持久化服务，推荐）
 python -m easy_memory_mcp --transport sse --port 8135
+
+# Streamable HTTP 传输（最新，推荐远程访问）
+python -m easy_memory_mcp --transport streamable-http --port 8135
 ```
 
-### 在 Claude Code 中注册
+SSE/HTTP 传输模式启动时会预加载嵌入模型，首次工具调用即时响应。
 
-在 MCP 配置文件中添加（`~/.claude.json` 或项目 `.mcp.json`）：
+### 注册到 MCP 客户端
+
+**Claude Code**（SSE，推荐 — 通过 `claude` CLI）：
+
+```bash
+claude mcp add memory -s user --transport sse http://localhost:8135/sse
+```
+
+**Claude Code**（stdio — 配置文件 `~/.claude.json` 或 `.mcp.json`）：
 
 ```json
 {
@@ -84,6 +113,37 @@ python -m easy_memory_mcp --transport sse --port 8135
     }
   }
 }
+```
+
+**Cursor / Windsurf**（`.cursor/mcp.json`）：
+
+```json
+{
+  "mcpServers": {
+    "memory": {
+      "url": "http://localhost:8135/sse"
+    }
+  }
+}
+```
+
+**远程访问**（通过 HTTPS 反向代理）：
+
+```json
+{
+  "mcpServers": {
+    "memory": {
+      "url": "https://your-domain.com/sse"
+    }
+  }
+}
+```
+
+### 健康检查
+
+```bash
+curl http://localhost:8135/health
+# {"status":"ok","uptime_seconds":123.4,"namespace":"default","storage_path":"/home/you/memory-mcp"}
 ```
 
 ## MCP 工具
@@ -136,12 +196,14 @@ memory_list(type="feedback", limit=20)
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `MEMORY_MCP_PATH` | `~/memory-mcp` | LanceDB 数据文件目录 |
-| `MEMORY_EMBEDDING_MODEL` | `BAAI/bge-m3` | sentence-transformers 模型名称 |
-| `MEMORY_EMBEDDING_DIM` | `1024` | 嵌入向量维度 |
-| `MEMORY_DEDUP_THRESHOLD` | `0.95` | 去重相似度阈值（0–1） |
-| `MEMORY_DEFAULT_NAMESPACE` | `default` | 默认命名空间 |
+| `MEMORY_MCP_EMBEDDING_MODEL` | `BAAI/bge-m3` | sentence-transformers 模型名称 |
+| `MEMORY_MCP_EMBEDDING_DIM` | `1024` | 嵌入向量维度 |
+| `MEMORY_MCP_DEDUP_THRESHOLD` | `0.95` | 去重相似度阈值（0–1） |
+| `MEMORY_MCP_NAMESPACE` | `default` | 默认命名空间 |
+| `MEMORY_MCP_EMBEDDING_BACKEND` | `local` | `local` 或 `openai` |
 | `OPENAI_API_KEY` | _(未设置)_ | 设置后使用 OpenAI 嵌入替代本地模型 |
-| `MEMORY_OPENAI_MODEL` | `text-embedding-3-small` | OpenAI 嵌入模型（使用 API 时） |
+| `MEMORY_MCP_OPENAI_MODEL` | `text-embedding-3-small` | OpenAI 嵌入模型（使用 API 时） |
+| `HF_HUB_OFFLINE` | _(未设置)_ | 设为 `1` 禁止 HuggingFace 在线检查（服务部署推荐） |
 
 ## 技术栈
 
@@ -163,9 +225,9 @@ memory_list(type="feedback", limit=20)
 
 ## 路线图
 
-- [x] Phase 1 — 核心功能: LanceDB 存储、嵌入引擎、6 个 MCP 工具、测试
-- [ ] Phase 2 — 增强功能: 命名空间隔离、去重、记忆整合、重要性衰减
-- [ ] Phase 3 — 生态建设: SSE 传输、Claude Code hooks 集成、导入导出、Web UI
+- [x] Phase 1 — 核心功能: LanceDB 存储、嵌入引擎、7 个 MCP 工具、测试
+- [x] Phase 2 — 增强功能: 命名空间隔离、去重、记忆整合、健康检查端点
+- [ ] Phase 3 — 生态建设: 认证与多用户、Web UI、导入导出、重要性衰减
 
 ## 许可证
 

@@ -49,6 +49,11 @@ def main():
     if args.transport in ("sse", "streamable-http"):
         server.settings.port = args.port
         server.settings.host = "0.0.0.0"
+        # Preload embedding model before accepting connections so that
+        # the first tool call does not block and time out the MCP client.
+        from .server import get_store
+        store = get_store()
+        store._embedder.embed_one("warmup")
 
     server.run(transport=args.transport)
 
