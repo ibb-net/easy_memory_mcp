@@ -1,0 +1,16 @@
+---
+description: 自动检索与保存用户记忆（Easy Memory MCP）
+alwaysApply: true
+---
+# 记忆工作流
+
+- 每次收到用户新请求，先用 `memory.memory_search` 检索相关记忆：
+  - `query`: 用户当前问题（必要时补充上下文关键词）
+  - `top_k`: 5
+- 回答时优先结合检索结果，避免与历史偏好冲突。
+- 当识别到**长期有效信息**时，调用 `memory.memory_save` 保存：
+  - `type`: `user`（用户事实）、`feedback`（偏好/纠正）、`project`（项目决策）、`reference`（外部资源）
+  - `importance`：普通 `0.6`，高价值 `0.8–0.95`
+  - `tags`：使用简洁、可复用标签（至少 2 个）
+- 避免保存：一次性问题、临时状态、凭据、无复用价值内容。
+- 若信息不确定或可能过期，先向用户确认再保存。

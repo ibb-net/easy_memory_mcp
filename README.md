@@ -146,6 +146,43 @@ curl http://localhost:8135/health
 # {"status":"ok","uptime_seconds":123.4,"namespace":"default","storage_path":"/home/you/memory-mcp"}
 ```
 
+## Agent Prompt Templates
+
+To get the best results, configure your AI agent's system prompt / rules so it automatically retrieves and stores memories. Ready-to-use templates are in the [`prompts/`](prompts/) folder:
+
+### Claude Code
+
+Copy the content from [`prompts/claude-code-memory.md`](prompts/claude-code-memory.md) into your project's `CLAUDE.md` (or `~/.claude/CLAUDE.md` for global effect).
+
+### Cursor
+
+Cursor uses [Rules](https://docs.cursor.com/context/rules) — project-level prompt files that are injected into every conversation.
+
+Copy the `.mdc` file into your project's `.cursor/rules/` directory:
+
+| File | Description |
+|------|-------------|
+| [`cursor-memory-light.mdc`](prompts/cursor-memory-light.mdc) | Lightweight — search before answering, save when valuable |
+| [`cursor-memory-strict.mdc`](prompts/cursor-memory-strict.mdc) | Strict SOP — mandatory search, explicit save conditions |
+| [`cursor-memory-light-cn.mdc`](prompts/cursor-memory-light-cn.mdc) | 轻量版（中文） |
+| [`cursor-memory-strict-cn.mdc`](prompts/cursor-memory-strict-cn.mdc) | 严格版（中文） |
+
+```bash
+# Example: install the light version
+mkdir -p .cursor/rules
+cp prompts/cursor-memory-light.mdc .cursor/rules/memory-workflow.mdc
+```
+
+The `alwaysApply: true` frontmatter ensures the rule is active in every conversation.
+
+### Other Agents
+
+For any agent that supports system prompts, the key instructions are:
+
+1. **Before answering** — call `memory_search(query=<user request>, top_k=5)`
+2. **When saving** — call `memory_save(content=..., type=..., tags=[...], importance=...)`
+3. **Never save** credentials, one-time info, or unconfirmed assumptions
+
 ## MCP Tools
 
 | Tool | Description |

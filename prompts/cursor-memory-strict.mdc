@@ -1,0 +1,23 @@
+---
+description: Strict memory retrieval and storage SOP for Easy Memory MCP
+alwaysApply: true
+---
+# Strict Memory SOP
+
+1. **Before generating any answer**, call `memory.memory_search` once:
+   - `query`: user request + task keywords
+   - `top_k`: 5 (use 8 for complex tasks)
+2. **Respect retrieved context**: follow high-relevance preferences and facts. If a conflict is found, point it out and ask the user to confirm.
+3. **Must call `memory.memory_save`** when any of these occur:
+   - User gives a stable preference (language, style, tool choice)
+   - User provides long-term identity or background facts
+   - User confirms a reusable project convention
+4. **Save parameters**:
+   - `type`: `user` / `feedback` / `project` / `reference`
+   - `tags`: at least 2 (domain + context)
+   - `importance`: default `0.7`; critical preferences `0.9+`
+5. **Never save**:
+   - Sensitive credentials (tokens, passwords, private keys)
+   - Clearly one-time or temporary information
+   - Unconfirmed high-risk assumptions
+6. **After every save**, acknowledge in one sentence: "Saved: [brief description]."

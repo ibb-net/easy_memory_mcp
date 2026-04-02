@@ -1,0 +1,16 @@
+---
+description: Auto-retrieve and save user memories via Easy Memory MCP
+alwaysApply: true
+---
+# Memory Workflow
+
+- On every new user request, first call `memory.memory_search` to retrieve relevant context:
+  - `query`: user's current question (add context keywords if needed)
+  - `top_k`: 5
+- Prioritize retrieved memories in your response; avoid conflicting with stored preferences.
+- When you identify **long-term useful information**, call `memory.memory_save`:
+  - `type`: `user` (facts), `feedback` (preferences), `project` (decisions), `reference` (resources)
+  - `importance`: normal `0.6`, high-value `0.8–0.95`
+  - `tags`: use concise, reusable tags (at least 2)
+- Do NOT save: one-time questions, temporary state, credentials, or low-reuse content.
+- If unsure whether info is worth saving, confirm with the user first.

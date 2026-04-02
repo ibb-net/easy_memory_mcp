@@ -146,6 +146,43 @@ curl http://localhost:8135/health
 # {"status":"ok","uptime_seconds":123.4,"namespace":"default","storage_path":"/home/you/memory-mcp"}
 ```
 
+## Agent 提示词模板
+
+为了获得最佳效果，需要配置 AI Agent 的系统提示词/规则，使其自动检索和保存记忆。现成模板在 [`prompts/`](prompts/) 目录中：
+
+### Claude Code
+
+将 [`prompts/claude-code-memory.md`](prompts/claude-code-memory.md) 的内容复制到项目的 `CLAUDE.md`（或 `~/.claude/CLAUDE.md` 全局生效）。
+
+### Cursor
+
+Cursor 使用 [Rules](https://docs.cursor.com/context/rules) — 项目级提示词文件，会注入到每次对话中。
+
+将 `.mdc` 文件复制到项目的 `.cursor/rules/` 目录：
+
+| 文件 | 说明 |
+|------|------|
+| [`cursor-memory-light.mdc`](prompts/cursor-memory-light.mdc) | 轻量版 — 回答前搜索，有价值时保存 |
+| [`cursor-memory-strict.mdc`](prompts/cursor-memory-strict.mdc) | 严格版 — 强制搜索，明确保存条件 |
+| [`cursor-memory-light-cn.mdc`](prompts/cursor-memory-light-cn.mdc) | 轻量版（中文） |
+| [`cursor-memory-strict-cn.mdc`](prompts/cursor-memory-strict-cn.mdc) | 严格版（中文） |
+
+```bash
+# 示例：安装轻量版
+mkdir -p .cursor/rules
+cp prompts/cursor-memory-light-cn.mdc .cursor/rules/memory-workflow.mdc
+```
+
+`alwaysApply: true` 前置元数据确保规则在每次对话中生效。
+
+### 其他 Agent
+
+对于支持系统提示词的任何 Agent，核心指令为：
+
+1. **回答前** — 调用 `memory_search(query=<用户请求>, top_k=5)`
+2. **保存时** — 调用 `memory_save(content=..., type=..., tags=[...], importance=...)`
+3. **禁止保存** 凭据、一次性信息或未确认的推测
+
 ## MCP 工具
 
 | 工具 | 说明 |
