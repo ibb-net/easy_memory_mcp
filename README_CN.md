@@ -42,6 +42,18 @@
        └────────────────────┘
 ```
 
+## 使用场景
+
+Easy Memory MCP 专为需要持久化、可搜索记忆的 AI Agent 设计。以下是常见场景：
+
+- **个人开发助手** — Claude Code 跨会话记住你的编码偏好、项目决策和技术上下文，无需重复说明。
+- **多 Agent 知识共享** — 多个 Agent（Claude Code、Cursor、自定义机器人）共享同一记忆存储，通过命名空间隔离实现知识互通。
+- **项目上下文持久化** — 架构决策、API 约定和部署说明跨会话保留。数周后回来，Agent 已知晓项目全貌。
+- **反馈循环** — Agent 保存纠正（"TypeScript 中不要用 `any`"），在未来会话中避免重复犯错。
+- **参考资料库** — 构建可搜索的知识库，记录开发中发现的解决方案、代码片段和调试技巧。
+
+详细示例请参阅 [Use Cases](docs/use-cases.md)。
+
 ## 快速开始
 
 ### 一键安装（推荐）
@@ -265,6 +277,26 @@ memory_list(type="feedback", limit=20)
 - [x] Phase 1 — 核心功能: LanceDB 存储、嵌入引擎、7 个 MCP 工具、测试
 - [x] Phase 2 — 增强功能: 命名空间隔离、去重、记忆整合、健康检查端点
 - [ ] Phase 3 — 生态建设: 认证与多用户、Web UI、导入导出、重要性衰减
+
+## 示例演示
+
+独立的演示脚本展示核心 API — 保存、搜索、去重、更新、删除：
+
+```bash
+pip install -e ".[dev]"
+python examples/demo.py
+```
+
+完整源码见 [`examples/demo.py`](examples/demo.py)。
+
+## 参与贡献
+
+欢迎贡献！详见 [CONTRIBUTING_CN.md](CONTRIBUTING_CN.md)：
+
+- 开发环境搭建和代码风格
+- 如何添加新 MCP 工具或嵌入后端
+- 提交信息规范和 PR 指南
+- 问题报告指南
 
 ## 许可证
 

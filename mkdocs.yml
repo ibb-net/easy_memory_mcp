@@ -38,6 +38,8 @@ plugins:
 nav:
   - Home: index.md
   - Getting Started: getting-started.md
+  - Use Cases: use-cases.md
+  - Architecture: architecture.md
   - MCP Tools: tools.md
   - Configuration: configuration.md
   - API Reference:

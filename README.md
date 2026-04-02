@@ -42,6 +42,18 @@ Multiple agents (Claude Code, OpenClaw, Cursor, etc.) connect to this single MCP
        └────────────────────┘
 ```
 
+## Use Cases
+
+Easy Memory MCP is designed for AI agents that need persistent, searchable memory. Here are some common scenarios:
+
+- **Personal Dev Assistant** — Claude Code remembers your coding preferences, project decisions, and technical context across sessions. No more repeating yourself.
+- **Multi-Agent Knowledge Sharing** — Multiple agents (Claude Code, Cursor, custom bots) share one memory store. Knowledge learned by one agent is available to all via namespace isolation.
+- **Project Context Persistence** — Architecture decisions, API contracts, and deployment notes survive beyond a single session. Come back weeks later and your agent already knows the project.
+- **Feedback Loop** — The agent saves corrections ("don't use `any` in TypeScript") and avoids repeating mistakes in future sessions.
+- **Reference Library** — Build a searchable knowledge base of solutions, snippets, and debugging tips discovered during development.
+
+See [Use Cases](docs/use-cases.md) for detailed walkthroughs with code examples.
+
 ## Quick Start
 
 ### One-Click Install (Recommended)
@@ -265,6 +277,26 @@ All configuration is via environment variables:
 - [x] Phase 1 — Core: LanceDB store, embedding engine, 7 MCP tools, tests
 - [x] Phase 2 — Enhanced: namespace isolation, dedup, consolidation, health endpoint
 - [ ] Phase 3 — Ecosystem: auth & multi-user, Web UI, import/export, importance decay
+
+## Demo
+
+A standalone demo script shows the core API in action — save, search, dedup, update, delete:
+
+```bash
+pip install -e ".[dev]"
+python examples/demo.py
+```
+
+See [`examples/demo.py`](examples/demo.py) for the full source.
+
+## Contributing
+
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for:
+
+- Development setup and code style
+- How to add new MCP tools or embedding backends
+- Commit message conventions and PR guidelines
+- Issue reporting guidelines
 
 ## License
 
