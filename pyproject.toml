@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
-    "mcp>=1.26.0",
+    "mcp>=1.26.0,<2",
     "lancedb>=0.20",
     "sentence-transformers>=3.0",
     "pyarrow>=17.0",
@@ -31,6 +31,9 @@ docs = [
 
 [project.scripts]
 easy-memory-mcp = "easy_memory_mcp.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["easy_memory_mcp*"]
 
 [tool.ruff]
 target-version = "py311"
